@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POS - Fixed Product Size</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Poppins", sans-serif;
+      background-color: #f8f8f8;
+    }
+
+    .tabs {
+      display: flex;
+      background-color: #222;
+      color: white;
+    }
+
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 12px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+
+    .tab.active {
+      background-color: #007bff;
+    }
+
+    .tab-content {
+      display: none;
+      height: calc(100vh - 45px);
+    }
+
+    .tab-content.active {
+      display: flex;
+    }
+
+    /* Products view */
+    .products-view {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .categories {
+      width: 140px;
+      background: #fff;
+      border-left: 1px solid #ddd;
+      overflow-y: auto;
+    }
+
+    .categories button {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      background: none;
+      text-align: left;
+      cursor: pointer;
+      border-bottom: 1px solid #eee;
+      transition: background 0.3s;
+    }
+
+    .categories button:hover,
+    .categories button.active {
+      background: #007bff;
+      color: white;
+    }
+
+    .products {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      padding: 10px;
+      overflow-y: auto;
+      align-content: start;
+    }
+
+    /* Landscape mode: show 2 columns */
+    @media (orientation: landscape) {
+      .products {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .product {
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.2s;
+      height: 480px; /* fixed height */
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .product:hover {
+      transform: scale(1.02);
+    }
+
+    .product img {
+      width: 100%;
+      height: 380px; /* fixed image height */
+      object-fit: cover;
+    }
+
+    .product h3 {
+      margin: 10px;
+      font-size: 16px;
+    }
+
+    /* Cart */
+    .cart {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px;
+      background: white;
+    }
+
+    .cart-items {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    .cart-total {
+      font-weight: bold;
+      font-size: 18px;
+      text-align: center;
+      padding: 10px;
+    }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      flex-direction: column;
+    }
+
+    .modal img {
+      width: 100%;
+      max-height: 80vh;
+      object-fit: contain;
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .modal button {
+      padding: 12px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .btn-add {
+      background: #28a745;
+      color: white;
+    }
+
+    .btn-close {
+      background: #dc3545;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('productsTab', event)">🛍️ Products</div>
+    <div class="tab" onclick="showTab('cartTab', event)">🧾 Cart</div>
+  </div>
+
+  <div id="productsTab" class="tab-content active">
+    <div class="products-view">
+      <div class="categories" id="categoryList"></div>
+      <div class="products" id="productList"></div>
+    </div>
+  </div>
+
+  <div id="cartTab" class="tab-content">
+    <div class="cart">
+      <div class="cart-items" id="cartItems"></div>
+      <div class="cart-total" id="cartTotal">Total: $0</div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="productModal">
+    <img id="modalImage" src="">
+    <div class="modal-buttons">
+      <button class="btn-add" onclick="addToCart()">Add to cart</button>
+      <button class="btn-close" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+
+  <script>
+    const categories = ["All", "Drinks", "Food", "Desserts", "Snacks"];
+    const products = [
+      { id: 1, name: "Orange Juice", price: 2.5, img: "1.webp", category: "Drinks" },
+      { id: 2, name: "Apple Juice", price: 2.2, img: "2.webp", category: "Drinks" },
+      { id: 3, name: "Pizza", price: 8.0, img: "3.webp", category: "Food" },
+      { id: 4, name: "Burger", price: 6.5, img: "4.webp", category: "Food" },
+      { id: 5, name: "Chocolate Cake", price: 4.5, img: "5.webp", category: "Desserts" },
+      { id: 6, name: "Cheesecake", price: 4.8, img: "6.webp", category: "Desserts" },
+      { id: 7, name: "Chips", price: 1.5, img: "7.webp", category: "Snacks" },
+      { id: 8, name: "Popcorn", price: 1.8, img: "1.webp", category: "Snacks" },
+      { id: 9, name: "Coffee", price: 3.0, img: "1.webp", category: "Drinks" },
+      { id: 10, name: "Sandwich", price: 5.0, img: "1.webp", category: "Food" },
+      { id: 11, name: "Latte", price: 3.2, img: "1.webp", category: "Drinks" },
+      { id: 12, name: "Tacos", price: 4.0, img: "1.webp", category: "Food" },
+      { id: 13, name: "Brownie", price: 3.8, img: "1.webp", category: "Desserts" },
+      { id: 14, name: "Cookies", price: 2.5, img: "1.webp", category: "Snacks" },
+    ];
+
+    const categoryList = document.getElementById("categoryList");
+    const productList = document.getElementById("productList");
+    const cartItems = document.getElementById("cartItems");
+    const cartTotal = document.getElementById("cartTotal");
+    const modal = document.getElementById("productModal");
+    const modalImage = document.getElementById("modalImage");
+
+    let currentCategory = "All";
+    let currentProduct = null;
+    let cart = [];
+
+    // Render categories
+    categories.forEach(cat => {
+      const btn = document.createElement("button");
+      btn.textContent = cat;
+      btn.onclick = () => selectCategory(cat, btn);
+      if (cat === "All") btn.classList.add("active");
+      categoryList.appendChild(btn);
+    });
+
+    function selectCategory(cat, btn) {
+      currentCategory = cat;
+      document.querySelectorAll(".categories button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderProducts();
+    }
+
+    function renderProducts() {
+      productList.innerHTML = "";
+      const filtered = currentCategory === "All"
+        ? products
+        : products.filter(p => p.category === currentCategory);
+
+      filtered.forEach(p => {
+        const div = document.createElement("div");
+        div.className = "product";
+        div.innerHTML = `<img src="${p.img}" alt="${p.name}">
+                         <h3>${p.name} - $${p.price.toFixed(2)}</h3>`;
+        div.onclick = () => openModal(p);
+        productList.appendChild(div);
+      });
+    }
+
+    renderProducts();
+
+    function openModal(product) {
+      currentProduct = product;
+      modalImage.src = product.img;
+      modal.style.display = "flex";
+    }
+
+    function closeModal() {
+      modal.style.display = "none";
+    }
+
+    function addToCart() {
+      if (!currentProduct) return;
+      const existing = cart.find(i => i.id === currentProduct.id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ ...currentProduct, qty: 1 });
+      }
+      updateCart();
+      closeModal();
+    }
+
+    function updateCart() {
+      cartItems.innerHTML = "";
+      let total = 0;
+      cart.forEach(item => {
+        total += item.price * item.qty;
+        const div = document.createElement("div");
+        div.className = "cart-item";
+        div.innerHTML = `<span>${item.name} × ${item.qty}</span>
+                         <span>$${(item.price * item.qty).toFixed(2)}</span>`;
+        cartItems.appendChild(div);
+      });
+      cartTotal.textContent = `Total: $${total.toFixed(2)}`;
+    }
+
+    function showTab(tabId, e) {
+      document.querySelectorAll(".tab, .tab-content").forEach(el => el.classList.remove("active"));
+      e.target.classList.add("active");
+      document.getElementById(tabId).classList.add("active");
+    }
+  </script>
+</body>
+</html>
